@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 from checkpoint import (
@@ -77,7 +76,6 @@ def finish_run(run_id, status, records_read=0,
         connection.close()
 
 
-
 def run_pipeline():
     source_name = SOURCE_FILE.name
     fingerprint = calculate_fingerprint(SOURCE_FILE)
@@ -145,28 +143,30 @@ def run_pipeline():
     except Exception as error:
         logger.exception("Pipeline run %s encountered an error", run_id)
 
-        if not checkpoint_advanced:
-            try:
-                finish_run(
-                    run_id,
-                    "FAILED",
-                    records_read=len(batch),
-                    error_message=str(error)[:60000],
-                )
-            except Exception:
-                logger.exception(
-                    "Could not update failure status for run %s",
-                    run_id,
-                )
+        if checkpoint_advanced:
+            error_message = (
+                "Checkpoint advanced before the later step failed. "
+                "The batch may already be committed; inspect the database. "
+                f"Original error: {error}"
+            )
         else:
-            logger.error(
-                "Checkpoint advanced for run %s, but a later step failed. "
-                "Do not replay this batch blindly; inspect the database first.",
+            error_message = str(error)
+
+        try:
+            finish_run(
+                run_id,
+                "FAILED",
+                records_read=len(batch),
+                records_inserted=inserted_count,
+                error_message=error_message[:60000],
+            )
+        except Exception:
+            logger.exception(
+                "Could not update failure status for run %s",
                 run_id,
             )
 
         raise
-
 
 
 if __name__ == "__main__":
