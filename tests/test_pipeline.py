@@ -56,6 +56,28 @@ class TestPipelineFailureHandling(unittest.TestCase):
         self.assertEqual(args[1], "FAILED")
         self.assertIn("checkpoint write failed", kwargs["error_message"])
 
+    def test_checkpoint_change_during_run_stops_before_advancing(self):
+        self.mocks["get_checkpoint"].side_effect = [0, 5]
+
+        with self.assertRaisesRegex(RuntimeError, "Checkpoint changed during run"):
+            pipeline.run_pipeline()
+
+        self.mocks["save_checkpoint"].assert_not_called()
+        self.mocks["finish_run"].assert_called_once()
+        args, kwargs = self.mocks["finish_run"].call_args
+        self.assertEqual(args[1], "FAILED")
+        self.assertIn("Checkpoint changed", kwargs["error_message"])
+
+    def test_empty_batch_does_not_create_run(self):
+        self.mocks["read_next_batch"].return_value = iter([])
+
+        pipeline.run_pipeline()
+
+        self.mocks["create_run"].assert_not_called()
+        self.mocks["stage_batch"].assert_not_called()
+        self.mocks["load_target_batch"].assert_not_called()
+        self.mocks["finish_run"].assert_not_called()
+
     def test_success_status_failure_attempts_failed_status_with_recovery_warning(self):
         self.mocks["finish_run"].side_effect = [
             RuntimeError("success status write failed"),
