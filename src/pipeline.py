@@ -77,6 +77,7 @@ def finish_run(run_id, status, records_read=0,
         connection.close()
 
 
+
 def run_pipeline():
     source_name = SOURCE_FILE.name
     fingerprint = calculate_fingerprint(SOURCE_FILE)
@@ -90,6 +91,7 @@ def run_pipeline():
 
     run_id = create_run(source_name)
     inserted_count = 0
+    checkpoint_advanced = False
 
     try:
         logger.info(
@@ -100,19 +102,27 @@ def run_pipeline():
             len(batch),
         )
 
-        # Stage the original source records.
         stage_batch(batch, source_name)
 
-        # Load the transformed records using this run's ID.
         _, inserted_count, prepared, rejected = load_target_batch(
             [(source_name, row) for row in batch],
             run_id=run_id,
             manage_run_status=False,
         )
 
-        # Advance only after staging and target loading complete.
+        # Re-read the checkpoint before advancing it.
+        current_checkpoint = get_checkpoint(source_name, fingerprint)
+
+        if current_checkpoint != checkpoint:
+            raise RuntimeError(
+                f"Checkpoint changed during run {run_id}: "
+                f"expected {checkpoint}, found {current_checkpoint}. "
+                "Do not advance automatically."
+            )
+
         new_checkpoint = checkpoint + len(batch)
         save_checkpoint(source_name, fingerprint, new_checkpoint)
+        checkpoint_advanced = True
 
         finish_run(
             run_id,
@@ -122,7 +132,8 @@ def run_pipeline():
         )
 
         logger.info(
-            "Run %s completed: read=%s, inserted=%s, prepared=%s, rejected=%s, checkpoint=%s",
+            "Run %s completed: read=%s, inserted=%s, "
+            "prepared=%s, rejected=%s, checkpoint=%s",
             run_id,
             len(batch),
             inserted_count,
@@ -132,19 +143,30 @@ def run_pipeline():
         )
 
     except Exception as error:
-        logger.exception("Pipeline run %s failed", run_id)
+        logger.exception("Pipeline run %s encountered an error", run_id)
 
-        try:
-            finish_run(
+        if not checkpoint_advanced:
+            try:
+                finish_run(
+                    run_id,
+                    "FAILED",
+                    records_read=len(batch),
+                    error_message=str(error)[:60000],
+                )
+            except Exception:
+                logger.exception(
+                    "Could not update failure status for run %s",
+                    run_id,
+                )
+        else:
+            logger.error(
+                "Checkpoint advanced for run %s, but a later step failed. "
+                "Do not replay this batch blindly; inspect the database first.",
                 run_id,
-                "FAILED",
-                records_read=len(batch),
-                error_message=str(error)[:60000],
             )
-        except Exception:
-            logger.exception("Could not update failure status for run %s", run_id)
 
         raise
+
 
 
 if __name__ == "__main__":
