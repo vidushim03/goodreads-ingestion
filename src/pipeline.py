@@ -9,7 +9,6 @@ from config import BATCH_SIZE
 from extract_checkpointed import read_next_batch
 from load_staging import stage_batch
 from load_target import load_target_batch
-from db import get_connection
 from logger_config import get_logger
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
@@ -167,7 +166,6 @@ def run_pipeline():
             )
 
         raise
-
 
 if __name__ == "__main__":
     run_pipeline()
