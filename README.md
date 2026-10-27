@@ -83,10 +83,21 @@ Validation performed:
 
 These results apply to the loaded records, not yet the entire dataset.
 
-## Future Improvements
+## Automated Tests
 
-- Add automated tests for extraction, transformation, and loading.
-- Add stronger transaction coordination across staging, target loading, and checkpoint updates.
+Run the unit tests from the project root:
+
+```bash
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+The suite covers transformation helpers, checkpoint validation, and mocked pipeline scenarios including target-load failures, checkpoint-save failures, checkpoint changes during a run, empty batches, and failure to record a successful run. These tests do not connect to MySQL or prove end-to-end transaction recovery.
+
+## Known Limitations and Next Steps
+
+- Staging, target loading, and checkpoint updates use separate database transactions. Crash recovery across these boundaries still needs stronger coordination and integration testing.
+- The pipeline has been validated on an initial subset of the dataset; the entire CSV has not yet been reconciled end-to-end.
+- Scheduled execution should be verified through Task Scheduler history.
 - Add automated monitoring and failure notifications.
 - Add data-quality reports and summary metrics.
 - Support additional source datasets.
