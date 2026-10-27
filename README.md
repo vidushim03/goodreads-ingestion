@@ -91,7 +91,7 @@ Run the unit tests from the project root:
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-The suite covers transformation helpers, checkpoint validation, and mocked pipeline scenarios including target-load failures, checkpoint-save failures, checkpoint changes during a run, empty batches, and failure to record a successful run. These tests do not connect to MySQL or prove end-to-end transaction recovery.
+The suite covers transformation helpers, checkpoint validation, mocked pipeline failure scenarios, and mocked target-loader behavior including successful commits, rollback on insert errors, and duplicate-only batches. These tests do not connect to MySQL or prove end-to-end transaction recovery.
 
 ## Known Limitations and Next Steps
 
