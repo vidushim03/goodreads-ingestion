@@ -16,18 +16,11 @@ class TestCheckpoint(unittest.TestCase):
     def test_checkpoint_cannot_move_backwards(self, mock_connection):
         connection = mock_connection.return_value
         cursor = connection.cursor.return_value
-
-        # Simulate an existing checkpoint at row 1000.
-        cursor.fetchone.return_value = (
-            "abc123",
-            1000,
-        )
+        cursor.fetchone.return_value = ("abc123", 1000)
 
         with self.assertRaises(ValueError):
             checkpoint.save_checkpoint(
-                "books_train.csv",
-                "abc123",
-                500,
+                "books_train.csv", "abc123", 500
             )
 
         connection.rollback.assert_called_once()
@@ -40,16 +33,10 @@ class TestCheckpoint(unittest.TestCase):
     ):
         connection = mock_connection.return_value
         cursor = connection.cursor.return_value
-
-        cursor.fetchone.return_value = (
-            "abc123",
-            1000,
-        )
+        cursor.fetchone.return_value = ("abc123", 1000)
 
         checkpoint.save_checkpoint(
-            "books_train.csv",
-            "abc123",
-            1000,
+            "books_train.csv", "abc123", 1000
         )
 
         connection.commit.assert_called_once()
@@ -61,17 +48,11 @@ class TestCheckpoint(unittest.TestCase):
     ):
         connection = mock_connection.return_value
         cursor = connection.cursor.return_value
-
-        cursor.fetchone.return_value = (
-            "original_fingerprint",
-            1000,
-        )
+        cursor.fetchone.return_value = ("original_fingerprint", 1000)
 
         with self.assertRaises(ValueError):
             checkpoint.save_checkpoint(
-                "books_train.csv",
-                "different_fingerprint",
-                1500,
+                "books_train.csv", "different_fingerprint", 1500
             )
 
         connection.rollback.assert_called_once()
