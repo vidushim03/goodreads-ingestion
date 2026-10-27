@@ -75,6 +75,7 @@ def load_target_batch(batch, run_id=None, manage_run_status=True):
                 )
 
         
+
         inserted_count = 0
 
         if values:
@@ -96,14 +97,17 @@ def load_target_batch(batch, run_id=None, manage_run_status=True):
                 values,
             )
 
-        else:
-            # Persist rejection records even when no valid rows remain.
+            # Commit target rows and any rejection records together.
             connection.commit()
 
             cursor.execute("SELECT COUNT(*) FROM target_books")
             after_count = cursor.fetchone()[0]
-
             inserted_count = after_count - before_count
+
+        else:
+            # Save rejection records even if every record was rejected.
+            connection.commit()
+
 
 
         if manage_run_status:
