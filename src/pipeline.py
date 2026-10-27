@@ -1,4 +1,5 @@
 from pathlib import Path
+from db import get_connection
 
 from checkpoint import (
     calculate_fingerprint,
