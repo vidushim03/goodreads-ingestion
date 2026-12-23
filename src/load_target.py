@@ -172,3 +172,4 @@ def load_target_batch(batch, run_id=None, manage_run_status=True):
 
         if connection is not None and connection.is_connected():
             connection.close()
+
